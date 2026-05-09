@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+_build
+dist-newstyle
+docs
+docker
+terraform
+**/.DS_Store
+*.swp
+node_modules

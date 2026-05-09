@@ -1,0 +1,65 @@
+cabal-version: 3.4
+name: crier-webhook-ingestion
+version: 0.1.0.0
+synopsis: WebhookIngestion BC (FDM core: Domain / UseCase / Subscriber / Events / ACL / Infrastructure / Capabilities + deployable executables)
+license: BSD-3-Clause
+author: lihs
+maintainer: lihs.dev@gmail.com
+build-type: Simple
+
+common warnings
+    default-language: GHC2024
+    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    ghc-options:
+        -Wall
+        -Wcompat
+        -Widentities
+        -Wincomplete-record-updates
+        -Wincomplete-uni-patterns
+        -Wpartial-fields
+        -Wredundant-constraints
+        -Wunused-packages
+
+library
+    import: warnings
+    hs-source-dirs: src
+    exposed-modules:
+        Crier.WebhookIngestion.Domain.Placeholder
+      , Crier.WebhookIngestion.UseCase.Placeholder
+      , Crier.WebhookIngestion.Subscriber.Placeholder
+      , Crier.WebhookIngestion.Events.Placeholder
+      , Crier.WebhookIngestion.ACL.Placeholder
+      , Crier.WebhookIngestion.Infrastructure.Placeholder
+      , Crier.WebhookIngestion.Capabilities.Placeholder
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+
+executable crier-webhook-ingestion-uc-handle-provider-webhook
+    import: warnings
+    hs-source-dirs: handlers/handle-provider-webhook
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-webhook-ingestion
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+test-suite spec
+    import: warnings
+    type: exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is: Spec.hs
+    other-modules:
+        Crier.WebhookIngestion.Domain.PlaceholderSpec
+      , Crier.WebhookIngestion.UseCase.PlaceholderSpec
+      , Crier.WebhookIngestion.Subscriber.PlaceholderSpec
+      , Crier.WebhookIngestion.Events.PlaceholderSpec
+      , Crier.WebhookIngestion.ACL.PlaceholderSpec
+      , Crier.WebhookIngestion.Infrastructure.PlaceholderSpec
+      , Crier.WebhookIngestion.Capabilities.PlaceholderSpec
+    build-depends:
+        base ^>= 4.20
+      , hspec ^>= 2.11
+      , crier-webhook-ingestion
+    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11

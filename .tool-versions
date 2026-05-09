@@ -1,0 +1,4 @@
+ghc 9.10.3
+cabal 3.14.2.0
+hlint 3.10
+fourmolu 0.19.0.1

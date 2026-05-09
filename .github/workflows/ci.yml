@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  haskell:
+    name: Haskell build / test / lint / format
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: haskell-actions/setup@cd0d9bdd65b20557f41bea4dbe43d0b5fbbfe553 # v2.11.0
+        id: setup
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.14.2.0'
+
+      - name: Cache cabal store / bin / dist-newstyle
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        id: cabal-cache
+        with:
+          path: |
+            ~/.cabal/store
+            ~/.cabal/bin
+            dist-newstyle
+          key: ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-cabal-${{ hashFiles('cabal.project.freeze', '**/*.cabal', '.tool-versions') }}
+          restore-keys: |
+            ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-cabal-
+            ${{ runner.os }}-cabal-
+
+      - name: cabal update (cache miss only)
+        if: steps.cabal-cache.outputs.cache-hit != 'true'
+        run: cabal update
+
+      - name: Build all packages
+        run: cabal build all --enable-tests
+
+      - name: Run all tests
+        run: cabal test all
+
+      - name: Install hlint and fourmolu (binary 未キャッシュ時のみ source build)
+        run: |
+          if ! command -v hlint > /dev/null; then
+            echo "hlint not cached, installing from source..."
+            cabal install hlint --overwrite-policy=always
+          else
+            echo "hlint cached: $(hlint --version)"
+          fi
+          if ! command -v fourmolu > /dev/null; then
+            echo "fourmolu not cached, installing from source..."
+            cabal install fourmolu --overwrite-policy=always
+          else
+            echo "fourmolu cached: $(fourmolu --version)"
+          fi
+
+      - name: hlint
+        run: hlint packages/
+
+      - name: fourmolu format check
+        run: |
+          mapfile -t files < <(find packages -name '*.hs')
+          fourmolu --mode check "${files[@]}"
+
+      - name: cabal package count assert (= 10)
+        # v3: BC = 1 cabal package + multi-exe stanza (FDM 整列)。
+        # 横断 4 + BC main 6 = 10
+        # deployable Cloud Run binary は 35 (横断 exe 2 + UC stanza 23 + Sub stanza 10) で別途観測
+        run: |
+          count=$(grep -cE '^  packages/' cabal.project)
+          if [ "$count" -ne 10 ]; then
+            echo "Expected 10 packages, got $count" >&2
+            exit 1
+          fi
+
+      - name: cabal.project.freeze drift check
+        run: |
+          cabal freeze
+          if ! git diff --exit-code cabal.project.freeze; then
+            echo "cabal.project.freeze is out of date" >&2
+            exit 1
+          fi

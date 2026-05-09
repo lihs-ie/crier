@@ -1,0 +1,34 @@
+# Cabal / Haskell build outputs
+dist-newstyle/
+dist/
+.cabal-sandbox/
+cabal.sandbox.config
+*.hi
+*.o
+*.dyn_hi
+*.dyn_o
+
+# HLS
+.hie/
+hie.yaml.local
+
+# macOS
+.DS_Store
+
+# Editor
+.idea/
+.vscode/
+*.swp
+
+# actrun
+_build
+
+# env
+.env
+
+# Docker / Firebase emulator (将来 host で npm install / firebase emulators:start を実行した場合に生成)
+docker/firebase/functions/node_modules/
+docker/firebase/functions/lib/
+docker/firebase/**/*-debug.log
+docker/firebase/.firebase/
+docker/firebase/firestore-export/

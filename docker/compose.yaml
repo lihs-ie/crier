@@ -1,0 +1,538 @@
+# crier ローカル開発環境
+#
+# Profile 一覧:
+#   core                       : emulators (firestore / pubsub / firebase-functions) + pubsub-init
+#   dispatch                   : Dispatch BC handler/subscriber
+#   delivery                   : Delivery BC handler/subscriber
+#   caller-management          : CallerManagement BC handler/subscriber
+#   template-management        : TemplateManagement BC handler
+#   suppression-and-opt-out    : SuppressionAndOptOut BC handler/subscriber
+#   webhook-ingestion          : WebhookIngestion BC handler
+#   cross-cutting              : outbox-publisher / audit-log-record-subscriber
+#   apps                       : 全 BC profile + cross-cutting の superset
+#   build                      : crier-builder image を build するためのみ (run しない)
+#
+# 起動例: docker compose --profile core up -d
+#         docker compose --profile core --profile apps up -d
+name: crier
+
+x-app-env: &app-env
+  GOOGLE_CLOUD_PROJECT: crier-local
+  FIRESTORE_EMULATOR_HOST: firestore-emulator:8080
+  PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
+  PORT: "8080"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+
+x-app-base: &app-base
+  image: ""
+  restart: unless-stopped
+  networks:
+    - crier-net
+  environment:
+    <<: *app-env
+  # Placeholder Main.hs の間は常に healthy 扱い (entrypoint で sleep infinity するため container は生きる)
+  healthcheck:
+    test: ["CMD", "true"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 5s
+  depends_on:
+    firestore-emulator:
+      condition: service_healthy
+    pubsub-emulator:
+      condition: service_healthy
+    pubsub-init:
+      condition: service_completed_successfully
+
+networks:
+  crier-net:
+    driver: bridge
+
+services:
+  # ---------------------------------------------------------------------------
+  # Builder image (build only, never started)
+  # ---------------------------------------------------------------------------
+  crier-builder:
+    image: crier-builder:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.builder
+      target: builder
+    profiles: ["build"]
+
+  # ---------------------------------------------------------------------------
+  # Emulators
+  # ---------------------------------------------------------------------------
+  firestore-emulator:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    container_name: firestore-emulator
+    command:
+      - gcloud
+      - beta
+      - emulators
+      - firestore
+      - start
+      - --host-port=0.0.0.0:8080
+      - --project=crier-local
+    networks:
+      - crier-net
+    ports:
+      - "${FIRESTORE_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/ >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+    profiles: ["core", "apps"]
+
+  pubsub-emulator:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    container_name: pubsub-emulator
+    command:
+      - gcloud
+      - beta
+      - emulators
+      - pubsub
+      - start
+      - --host-port=0.0.0.0:8085
+      - --project=crier-local
+    networks:
+      - crier-net
+    ports:
+      - "${PUBSUB_HOST_PORT:-8085}:8085"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8085/ >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+    profiles: ["core", "apps"]
+
+  pubsub-init:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    container_name: pubsub-init
+    depends_on:
+      pubsub-emulator:
+        condition: service_healthy
+    networks:
+      - crier-net
+    environment:
+      GOOGLE_CLOUD_PROJECT: crier-local
+      PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
+    volumes:
+      - ./pubsub/init-pubsub.sh:/init.sh:ro
+    entrypoint: ["/bin/bash", "/init.sh"]
+    restart: "no"
+    profiles: ["core", "apps"]
+
+  firebase-functions:
+    container_name: firebase-functions
+    build:
+      context: ./firebase
+      dockerfile: Dockerfile
+    networks:
+      - crier-net
+    environment:
+      GCLOUD_PROJECT: crier-local
+      FIRESTORE_EMULATOR_HOST: firestore-emulator:8080
+      OUTBOX_PUBLISHER_URL: "http://outbox-publisher:8080/"
+    ports:
+      - "${FIREBASE_UI_HOST_PORT:-4000}:4000"
+      - "${FIREBASE_HUB_HOST_PORT:-4400}:4400"
+      - "${FIREBASE_LOGGING_HOST_PORT:-4500}:4500"
+      - "${FIREBASE_FUNCTIONS_HOST_PORT:-5001}:5001"
+    healthcheck:
+      test:
+        - "CMD"
+        - "node"
+        - "-e"
+        - "require('http').get('http://localhost:4400/emulators',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      firestore-emulator:
+        condition: service_healthy
+    profiles: ["core", "apps"]
+
+  # ---------------------------------------------------------------------------
+  # Cross-cutting binaries (Eventarc / Audit log)
+  # ---------------------------------------------------------------------------
+  crier-outbox-publisher:
+    <<: *app-base
+    container_name: crier-outbox-publisher
+    image: crier-outbox-publisher:local
+    build:
+      context: ..
+      dockerfile: docker/packages/cross-cutting/outbox-publisher/Dockerfile
+      args:
+        BIN_NAME: crier-outbox-publisher
+        BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}"
+    ports:
+      - "${OUTBOX_PUBLISHER_HOST_PORT:-18080}:8080"
+    profiles: ["cross-cutting", "apps"]
+
+  crier-audit-log-record-subscriber:
+    <<: *app-base
+    container_name: crier-audit-log-record-subscriber
+    image: crier-audit-log-record-subscriber:local
+    build:
+      context: ..
+      dockerfile: docker/packages/cross-cutting/audit-log-record-subscriber/Dockerfile
+      args:
+        BIN_NAME: crier-audit-log-record-subscriber
+        BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}"
+    ports:
+      - "${AUDIT_LOG_RECORD_SUBSCRIBER_HOST_PORT:-18081}:8080"
+    profiles: ["cross-cutting", "apps"]
+
+  # ---------------------------------------------------------------------------
+  # Dispatch BC (handlers 6 + subscribers 1)
+  # ---------------------------------------------------------------------------
+  crier-dispatch-uc-cancel-dispatch:
+    <<: *app-base
+    container_name: crier-dispatch-uc-cancel-dispatch
+    image: crier-dispatch-uc-cancel-dispatch:local
+    build:
+      context: ..
+      dockerfile: docker/packages/dispatch/handlers/cancel-dispatch/Dockerfile
+      args: { BIN_NAME: crier-dispatch-uc-cancel-dispatch, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["dispatch", "apps"]
+
+  crier-dispatch-uc-expand-dispatch:
+    <<: *app-base
+    container_name: crier-dispatch-uc-expand-dispatch
+    image: crier-dispatch-uc-expand-dispatch:local
+    build:
+      context: ..
+      dockerfile: docker/packages/dispatch/handlers/expand-dispatch/Dockerfile
+      args: { BIN_NAME: crier-dispatch-uc-expand-dispatch, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["dispatch", "apps"]
+
+  crier-dispatch-uc-get-dispatch:
+    <<: *app-base
+    container_name: crier-dispatch-uc-get-dispatch
+    image: crier-dispatch-uc-get-dispatch:local
+    build:
+      context: ..
+      dockerfile: docker/packages/dispatch/handlers/get-dispatch/Dockerfile
+      args: { BIN_NAME: crier-dispatch-uc-get-dispatch, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["dispatch", "apps"]
+
+  crier-dispatch-uc-message-dispatch:
+    <<: *app-base
+    container_name: crier-dispatch-uc-message-dispatch
+    image: crier-dispatch-uc-message-dispatch:local
+    build:
+      context: ..
+      dockerfile: docker/packages/dispatch/handlers/message-dispatch/Dockerfile
+      args: { BIN_NAME: crier-dispatch-uc-message-dispatch, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["dispatch", "apps"]
+
+  crier-dispatch-uc-search-dispatches:
+    <<: *app-base
+    container_name: crier-dispatch-uc-search-dispatches
+    image: crier-dispatch-uc-search-dispatches:local
+    build:
+      context: ..
+      dockerfile: docker/packages/dispatch/handlers/search-dispatches/Dockerfile
+      args: { BIN_NAME: crier-dispatch-uc-search-dispatches, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["dispatch", "apps"]
+
+  crier-dispatch-uc-validate-dispatch:
+    <<: *app-base
+    container_name: crier-dispatch-uc-validate-dispatch
+    image: crier-dispatch-uc-validate-dispatch:local
+    build:
+      context: ..
+      dockerfile: docker/packages/dispatch/handlers/validate-dispatch/Dockerfile
+      args: { BIN_NAME: crier-dispatch-uc-validate-dispatch, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["dispatch", "apps"]
+
+  crier-dispatch-sub-dispatch-counter-update:
+    <<: *app-base
+    container_name: crier-dispatch-sub-dispatch-counter-update
+    image: crier-dispatch-sub-dispatch-counter-update:local
+    build:
+      context: ..
+      dockerfile: docker/packages/dispatch/subscribers/dispatch-counter-update/Dockerfile
+      args: { BIN_NAME: crier-dispatch-sub-dispatch-counter-update, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["dispatch", "apps"]
+
+  # ---------------------------------------------------------------------------
+  # Delivery BC (handlers 5 + subscribers 3)
+  # ---------------------------------------------------------------------------
+  crier-delivery-uc-enqueue-message:
+    <<: *app-base
+    container_name: crier-delivery-uc-enqueue-message
+    image: crier-delivery-uc-enqueue-message:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/handlers/enqueue-message/Dockerfile
+      args: { BIN_NAME: crier-delivery-uc-enqueue-message, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  crier-delivery-uc-get-message:
+    <<: *app-base
+    container_name: crier-delivery-uc-get-message
+    image: crier-delivery-uc-get-message:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/handlers/get-message/Dockerfile
+      args: { BIN_NAME: crier-delivery-uc-get-message, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  crier-delivery-uc-retry-message:
+    <<: *app-base
+    container_name: crier-delivery-uc-retry-message
+    image: crier-delivery-uc-retry-message:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/handlers/retry-message/Dockerfile
+      args: { BIN_NAME: crier-delivery-uc-retry-message, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  crier-delivery-uc-search-message:
+    <<: *app-base
+    container_name: crier-delivery-uc-search-message
+    image: crier-delivery-uc-search-message:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/handlers/search-message/Dockerfile
+      args: { BIN_NAME: crier-delivery-uc-search-message, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  crier-delivery-uc-send-message:
+    <<: *app-base
+    container_name: crier-delivery-uc-send-message
+    image: crier-delivery-uc-send-message:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/handlers/send-message/Dockerfile
+      args: { BIN_NAME: crier-delivery-uc-send-message, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  crier-delivery-sub-message-cascade-cancel:
+    <<: *app-base
+    container_name: crier-delivery-sub-message-cascade-cancel
+    image: crier-delivery-sub-message-cascade-cancel:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/subscribers/message-cascade-cancel/Dockerfile
+      args: { BIN_NAME: crier-delivery-sub-message-cascade-cancel, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  crier-delivery-sub-message-enqueue:
+    <<: *app-base
+    container_name: crier-delivery-sub-message-enqueue
+    image: crier-delivery-sub-message-enqueue:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/subscribers/message-enqueue/Dockerfile
+      args: { BIN_NAME: crier-delivery-sub-message-enqueue, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  crier-delivery-sub-message-retry-schedule:
+    <<: *app-base
+    container_name: crier-delivery-sub-message-retry-schedule
+    image: crier-delivery-sub-message-retry-schedule:local
+    build:
+      context: ..
+      dockerfile: docker/packages/delivery/subscribers/message-retry-schedule/Dockerfile
+      args: { BIN_NAME: crier-delivery-sub-message-retry-schedule, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["delivery", "apps"]
+
+  # ---------------------------------------------------------------------------
+  # CallerManagement BC (handlers 7 + subscribers 3)
+  # ---------------------------------------------------------------------------
+  crier-caller-management-uc-archive-caller:
+    <<: *app-base
+    container_name: crier-caller-management-uc-archive-caller
+    image: crier-caller-management-uc-archive-caller:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/handlers/archive-caller/Dockerfile
+      args: { BIN_NAME: crier-caller-management-uc-archive-caller, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-uc-edit-caller:
+    <<: *app-base
+    container_name: crier-caller-management-uc-edit-caller
+    image: crier-caller-management-uc-edit-caller:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/handlers/edit-caller/Dockerfile
+      args: { BIN_NAME: crier-caller-management-uc-edit-caller, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-uc-get-caller:
+    <<: *app-base
+    container_name: crier-caller-management-uc-get-caller
+    image: crier-caller-management-uc-get-caller:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/handlers/get-caller/Dockerfile
+      args: { BIN_NAME: crier-caller-management-uc-get-caller, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-uc-operator-archive-caller:
+    <<: *app-base
+    container_name: crier-caller-management-uc-operator-archive-caller
+    image: crier-caller-management-uc-operator-archive-caller:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/handlers/operator-archive-caller/Dockerfile
+      args: { BIN_NAME: crier-caller-management-uc-operator-archive-caller, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-uc-operator-purge-caller-pii:
+    <<: *app-base
+    container_name: crier-caller-management-uc-operator-purge-caller-pii
+    image: crier-caller-management-uc-operator-purge-caller-pii:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/handlers/operator-purge-caller-pii/Dockerfile
+      args: { BIN_NAME: crier-caller-management-uc-operator-purge-caller-pii, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-uc-register-caller:
+    <<: *app-base
+    container_name: crier-caller-management-uc-register-caller
+    image: crier-caller-management-uc-register-caller:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/handlers/register-caller/Dockerfile
+      args: { BIN_NAME: crier-caller-management-uc-register-caller, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-uc-search-caller:
+    <<: *app-base
+    container_name: crier-caller-management-uc-search-caller
+    image: crier-caller-management-uc-search-caller:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/handlers/search-caller/Dockerfile
+      args: { BIN_NAME: crier-caller-management-uc-search-caller, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-sub-caller-pii-retention-purge:
+    <<: *app-base
+    container_name: crier-caller-management-sub-caller-pii-retention-purge
+    image: crier-caller-management-sub-caller-pii-retention-purge:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/subscribers/caller-pii-retention-purge/Dockerfile
+      args: { BIN_NAME: crier-caller-management-sub-caller-pii-retention-purge, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-sub-caller-webhook-notify:
+    <<: *app-base
+    container_name: crier-caller-management-sub-caller-webhook-notify
+    image: crier-caller-management-sub-caller-webhook-notify:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/subscribers/caller-webhook-notify/Dockerfile
+      args: { BIN_NAME: crier-caller-management-sub-caller-webhook-notify, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  crier-caller-management-sub-system-automatic-archive:
+    <<: *app-base
+    container_name: crier-caller-management-sub-system-automatic-archive
+    image: crier-caller-management-sub-system-automatic-archive:local
+    build:
+      context: ..
+      dockerfile: docker/packages/caller-management/subscribers/system-automatic-archive/Dockerfile
+      args: { BIN_NAME: crier-caller-management-sub-system-automatic-archive, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["caller-management", "apps"]
+
+  # ---------------------------------------------------------------------------
+  # TemplateManagement BC (handlers 3)
+  # ---------------------------------------------------------------------------
+  crier-template-management-uc-activate-template:
+    <<: *app-base
+    container_name: crier-template-management-uc-activate-template
+    image: crier-template-management-uc-activate-template:local
+    build:
+      context: ..
+      dockerfile: docker/packages/template-management/handlers/activate-template/Dockerfile
+      args: { BIN_NAME: crier-template-management-uc-activate-template, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["template-management", "apps"]
+
+  crier-template-management-uc-create-template:
+    <<: *app-base
+    container_name: crier-template-management-uc-create-template
+    image: crier-template-management-uc-create-template:local
+    build:
+      context: ..
+      dockerfile: docker/packages/template-management/handlers/create-template/Dockerfile
+      args: { BIN_NAME: crier-template-management-uc-create-template, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["template-management", "apps"]
+
+  crier-template-management-uc-get-template:
+    <<: *app-base
+    container_name: crier-template-management-uc-get-template
+    image: crier-template-management-uc-get-template:local
+    build:
+      context: ..
+      dockerfile: docker/packages/template-management/handlers/get-template/Dockerfile
+      args: { BIN_NAME: crier-template-management-uc-get-template, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["template-management", "apps"]
+
+  # ---------------------------------------------------------------------------
+  # SuppressionAndOptOut BC (handlers 1 + subscribers 3)
+  # ---------------------------------------------------------------------------
+  crier-suppression-and-opt-out-uc-operator-purge-suppression-entries:
+    <<: *app-base
+    container_name: crier-suppression-and-opt-out-uc-operator-purge-suppression-entries
+    image: crier-suppression-and-opt-out-uc-operator-purge-suppression-entries:local
+    build:
+      context: ..
+      dockerfile: docker/packages/suppression-and-opt-out/handlers/operator-purge-suppression-entries/Dockerfile
+      args: { BIN_NAME: crier-suppression-and-opt-out-uc-operator-purge-suppression-entries, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["suppression-and-opt-out", "apps"]
+
+  crier-suppression-and-opt-out-sub-opt-out-list-archive:
+    <<: *app-base
+    container_name: crier-suppression-and-opt-out-sub-opt-out-list-archive
+    image: crier-suppression-and-opt-out-sub-opt-out-list-archive:local
+    build:
+      context: ..
+      dockerfile: docker/packages/suppression-and-opt-out/subscribers/opt-out-list-archive/Dockerfile
+      args: { BIN_NAME: crier-suppression-and-opt-out-sub-opt-out-list-archive, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["suppression-and-opt-out", "apps"]
+
+  crier-suppression-and-opt-out-sub-suppression-list-archive:
+    <<: *app-base
+    container_name: crier-suppression-and-opt-out-sub-suppression-list-archive
+    image: crier-suppression-and-opt-out-sub-suppression-list-archive:local
+    build:
+      context: ..
+      dockerfile: docker/packages/suppression-and-opt-out/subscribers/suppression-list-archive/Dockerfile
+      args: { BIN_NAME: crier-suppression-and-opt-out-sub-suppression-list-archive, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["suppression-and-opt-out", "apps"]
+
+  crier-suppression-and-opt-out-sub-suppression-list-auto-update:
+    <<: *app-base
+    container_name: crier-suppression-and-opt-out-sub-suppression-list-auto-update
+    image: crier-suppression-and-opt-out-sub-suppression-list-auto-update:local
+    build:
+      context: ..
+      dockerfile: docker/packages/suppression-and-opt-out/subscribers/suppression-list-auto-update/Dockerfile
+      args: { BIN_NAME: crier-suppression-and-opt-out-sub-suppression-list-auto-update, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["suppression-and-opt-out", "apps"]
+
+  # ---------------------------------------------------------------------------
+  # WebhookIngestion BC (handlers 1)
+  # ---------------------------------------------------------------------------
+  crier-webhook-ingestion-uc-handle-provider-webhook:
+    <<: *app-base
+    container_name: crier-webhook-ingestion-uc-handle-provider-webhook
+    image: crier-webhook-ingestion-uc-handle-provider-webhook:local
+    build:
+      context: ..
+      dockerfile: docker/packages/webhook-ingestion/handlers/handle-provider-webhook/Dockerfile
+      args: { BIN_NAME: crier-webhook-ingestion-uc-handle-provider-webhook, BUILDER_IMAGE: "${BUILDER_IMAGE_TAG:-crier-builder:local}" }
+    profiles: ["webhook-ingestion", "apps"]
