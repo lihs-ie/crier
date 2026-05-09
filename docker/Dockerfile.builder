@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM haskell:9.10.3 AS builder
+FROM haskell:9.14.1 AS builder
 
 WORKDIR /workspace
 
