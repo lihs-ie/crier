@@ -1,0 +1,51 @@
+# ADR-002 §コンプライアンス: 禁止 Web FW / GCP SDK の import を error 設定で拒否する。
+# 詳細な package-scoped ルール (Pub/Sub publish の outbox-publisher 外禁止 / hspec 以外の test FW 禁止 等)
+# は scaffold 後の実装フェーズで追加する (TODO)。
+
+- modules:
+    # ADR-002 §3 §コンプライアンス: バックエンド Web FW は Servant + WAI + Warp に限定
+    - name: [Yesod, Yesod.Core, Yesod.Form, Yesod.Auth]
+      within: []
+      message: "ADR-002 §3 違反: Web FW は Servant に限定 (Yesod 禁止)"
+
+    - name: [Web.Scotty]
+      within: []
+      message: "ADR-002 §3 違反: Web FW は Servant に限定 (Scotty 禁止)"
+
+    - name: [IHP, IHP.Prelude]
+      within: []
+      message: "ADR-002 §3 違反: Web FW は Servant に限定 (IHP 禁止)"
+
+    # ADR-002 §4 §コンプライアンス: GCP SDK は servant-client + REST に統一 (gogol / grpc-haskell 禁止)
+    - name: [Network.Google, Network.Google.Firestore, Network.Google.PubSub]
+      within: []
+      message: "ADR-002 §4 違反: GCP SDK は servant-client に統一 (gogol 禁止)"
+
+    - name: [Network.GRPC, Network.GRPC.Client, Network.GRPC.Server]
+      within: []
+      message: "ADR-002 §4 違反: GCP SDK は servant-client に統一 (grpc-haskell 禁止)"
+
+# --- FDM layer 違反検査 (v3 リファクタで追加、 BC ごと展開は実装フェーズで TODO) ---
+# v3 で BC = 1 cabal package に collapse したため、 cabal `build-depends` での layer 強制が
+# 失われた。 module 階層 + 以下の hlint custom rule で代替する。
+#
+# Domain は最下層 (内部から外部を参照しない):
+#   - `Crier.{BC}.Domain.*` から `Crier.{BC}.{UseCase,Subscriber,Infrastructure}.*` への import を禁止
+# UseCase / Subscriber は Capabilities 経由で Infra を参照 (直接依存禁止):
+#   - `Crier.{BC}.{UseCase,Subscriber}.*` から `Crier.{BC}.Infrastructure.*` への import を禁止
+# cross-BC 参照は Events のみ (ADR-010 §10-4 緩和の代替):
+#   - `Crier.{BC}.{Domain,UseCase,Subscriber,Infrastructure,Capabilities}.*` から他 BC の任意 module への import を禁止
+#   - `Crier.{BC}.ACL.*` から他 BC の `Crier.{BC'}.Events.*` への import のみ許可
+#
+# 雛形のみ: 各 BC ごとに個別ルール展開が必要。 実装フェーズで完全展開する。
+# 例 (Dispatch BC):
+# - modules:
+#     - name: [Crier.Dispatch.UseCase, Crier.Dispatch.Subscriber, Crier.Dispatch.Infrastructure]
+#       within: [Crier.Dispatch.Domain]
+#       message: "FDM layer 違反: Domain は最下層、 上位 layer を参照禁止"
+#     - name: [Crier.Dispatch.Infrastructure]
+#       within: [Crier.Dispatch.UseCase, Crier.Dispatch.Subscriber]
+#       message: "FDM layer 違反: UseCase / Subscriber は Capabilities 経由で Infrastructure を参照すること"
+
+# 個別 hint の調整 (必要に応じて追加)
+- ignore: {name: "Use newtype instead of data"}

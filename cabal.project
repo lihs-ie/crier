@@ -1,0 +1,19 @@
+-- ADR-010 §10-1 / ADR-002 §2: monorepo + Cabal multi-package、Stackage LTS 24.38 (GHC 9.10.3)
+-- v3: BC = 1 cabal package + multi-exe stanza (FDM 整列、 src/Crier/{BC}/{7 layer}/、 deployable は executable stanza 単位)
+-- ADR-009 §9-7 / ADR-010 §10-4 / §10-5 / ADR-011 §11-2 を ADR-013 (別タスク) で上書き宣言予定
+import: https://www.stackage.org/lts-24.38/cabal.config
+
+with-compiler: ghc-9.10.3
+optimization: 1
+
+packages:
+  packages/cross-cutting/kernel
+  packages/cross-cutting/subscriber-base
+  packages/cross-cutting/outbox-publisher
+  packages/cross-cutting/audit-log-record-subscriber
+  packages/dispatch
+  packages/delivery
+  packages/caller-management
+  packages/template-management
+  packages/suppression-and-opt-out
+  packages/webhook-ingestion

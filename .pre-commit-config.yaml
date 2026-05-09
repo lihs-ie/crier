@@ -1,0 +1,31 @@
+# pre-commit hook 設定
+#
+# 初回セットアップ:
+#   pip install pre-commit  # または brew install pre-commit
+#   pre-commit install
+#
+# 手動実行 (全ファイル):
+#   pre-commit run --all-files
+#
+# 単一 hook 実行:
+#   pre-commit run fourmolu --all-files
+#   pre-commit run hlint --all-files
+#
+# fourmolu / hlint のバージョンは .tool-versions で管理 (mise / asdf)
+
+repos:
+  - repo: local
+    hooks:
+      - id: fourmolu
+        name: fourmolu (Haskell formatter)
+        entry: fourmolu --mode inplace
+        language: system
+        types: [haskell]
+        pass_filenames: true
+
+      - id: hlint
+        name: hlint (Haskell linter)
+        entry: hlint
+        language: system
+        types: [haskell]
+        pass_filenames: true

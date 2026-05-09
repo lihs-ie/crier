@@ -1,0 +1,40 @@
+cabal-version: 3.4
+name: crier-kernel
+version: 0.1.0.0
+synopsis: Shared Kernel (ADR-010 §10-3)
+license: BSD-3-Clause
+author: lihs
+maintainer: lihs.dev@gmail.com
+build-type: Simple
+
+common warnings
+    default-language: GHC2024
+    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    ghc-options:
+        -Wall
+        -Wcompat
+        -Widentities
+        -Wincomplete-record-updates
+        -Wincomplete-uni-patterns
+        -Wpartial-fields
+        -Wredundant-constraints
+        -Wunused-packages
+
+library
+    import: warnings
+    hs-source-dirs: src
+    exposed-modules: Crier.Kernel.Placeholder
+    build-depends:
+        base ^>= 4.20
+
+test-suite spec
+    import: warnings
+    type: exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is: Spec.hs
+    other-modules: Crier.Kernel.PlaceholderSpec
+    build-depends:
+        base ^>= 4.20
+      , hspec ^>= 2.11
+      , crier-kernel
+    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11

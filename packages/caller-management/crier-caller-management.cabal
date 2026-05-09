@@ -1,0 +1,158 @@
+cabal-version: 3.4
+name: crier-caller-management
+version: 0.1.0.0
+synopsis: CallerManagement BC (FDM core: Domain / UseCase / Subscriber / Events / ACL / Infrastructure / Capabilities + deployable executables)
+license: BSD-3-Clause
+author: lihs
+maintainer: lihs.dev@gmail.com
+build-type: Simple
+
+common warnings
+    default-language: GHC2024
+    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    ghc-options:
+        -Wall
+        -Wcompat
+        -Widentities
+        -Wincomplete-record-updates
+        -Wincomplete-uni-patterns
+        -Wpartial-fields
+        -Wredundant-constraints
+        -Wunused-packages
+
+library
+    import: warnings
+    hs-source-dirs: src
+    exposed-modules:
+        Crier.CallerManagement.Domain.Placeholder
+      , Crier.CallerManagement.UseCase.Placeholder
+      , Crier.CallerManagement.Subscriber.Placeholder
+      , Crier.CallerManagement.Events.Placeholder
+      , Crier.CallerManagement.ACL.Placeholder
+      , Crier.CallerManagement.Infrastructure.Placeholder
+      , Crier.CallerManagement.Capabilities.Placeholder
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+
+executable crier-caller-management-uc-register-caller
+    import: warnings
+    hs-source-dirs: handlers/register-caller
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-uc-edit-caller
+    import: warnings
+    hs-source-dirs: handlers/edit-caller
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-uc-archive-caller
+    import: warnings
+    hs-source-dirs: handlers/archive-caller
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-uc-operator-archive-caller
+    import: warnings
+    hs-source-dirs: handlers/operator-archive-caller
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-uc-operator-purge-caller-pii
+    import: warnings
+    hs-source-dirs: handlers/operator-purge-caller-pii
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-uc-get-caller
+    import: warnings
+    hs-source-dirs: handlers/get-caller
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-uc-search-caller
+    import: warnings
+    hs-source-dirs: handlers/search-caller
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-sub-caller-pii-retention-purge
+    import: warnings
+    hs-source-dirs: subscribers/caller-pii-retention-purge
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-subscriber-base
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-sub-caller-webhook-notify
+    import: warnings
+    hs-source-dirs: subscribers/caller-webhook-notify
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-subscriber-base
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+executable crier-caller-management-sub-system-automatic-archive
+    import: warnings
+    hs-source-dirs: subscribers/system-automatic-archive
+    main-is: Main.hs
+    build-depends:
+        base ^>= 4.20
+      , crier-kernel
+      , crier-subscriber-base
+      , crier-caller-management
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+
+test-suite spec
+    import: warnings
+    type: exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is: Spec.hs
+    other-modules:
+        Crier.CallerManagement.Domain.PlaceholderSpec
+      , Crier.CallerManagement.UseCase.PlaceholderSpec
+      , Crier.CallerManagement.Subscriber.PlaceholderSpec
+      , Crier.CallerManagement.Events.PlaceholderSpec
+      , Crier.CallerManagement.ACL.PlaceholderSpec
+      , Crier.CallerManagement.Infrastructure.PlaceholderSpec
+      , Crier.CallerManagement.Capabilities.PlaceholderSpec
+    build-depends:
+        base ^>= 4.20
+      , hspec ^>= 2.11
+      , crier-caller-management
+    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11
