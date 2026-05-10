@@ -43,7 +43,7 @@ jobs:
       - name: Run all tests
         run: cabal test all
 
-      - name: Install hlint and fourmolu (binary 未キャッシュ時のみ source build)
+      - name: Install hlint, fourmolu, cabal-fmt (binary 未キャッシュ時のみ source build)
         run: |
           if ! command -v hlint > /dev/null; then
             echo "hlint not cached, installing from source..."
@@ -57,6 +57,14 @@ jobs:
           else
             echo "fourmolu cached: $(fourmolu --version)"
           fi
+          if ! command -v cabal-fmt > /dev/null; then
+            echo "cabal-fmt not cached, installing from source..."
+            # cabal-fmt 0.1.12 は base <4.20 を要求するため --allow-newer 必須。
+            # project の cabal.project.freeze を避けるため /tmp で実行する。
+            (cd /tmp && cabal install cabal-fmt --allow-newer=cabal-fmt:base --overwrite-policy=always --install-method=copy)
+          else
+            echo "cabal-fmt cached: $(cabal-fmt --version)"
+          fi
 
       - name: hlint
         run: hlint packages/
@@ -66,14 +74,25 @@ jobs:
           mapfile -t files < <(find packages -name '*.hs')
           fourmolu --mode check "${files[@]}"
 
-      - name: cabal package count assert (= 10)
+      - name: cabal-fmt check (cabal ファイルが整形済みか)
+        run: |
+          mapfile -t cabal_files < <(find packages -name '*.cabal')
+          for f in "${cabal_files[@]}"; do
+            (cd "$(dirname "$f")" && cabal-fmt --indent 4 --check "$(basename "$f")") || {
+              echo "::error file=$f::cabal-fmt --check failed. Run 'cabal-fmt --indent 4 --inplace $f' locally to fix." >&2
+              exit 1
+            }
+          done
+
+      - name: cabal package count assert (= 11)
         # v3: BC = 1 cabal package + multi-exe stanza (FDM 整列)。
-        # 横断 4 + BC main 6 = 10
+        # 横断 5 (kernel / subscriber-base / test-support / outbox-publisher / audit-log-record-subscriber)
+        # + BC main 6 = 11
         # deployable Cloud Run binary は 35 (横断 exe 2 + UC stanza 23 + Sub stanza 10) で別途観測
         run: |
           count=$(grep -cE '^  packages/' cabal.project)
-          if [ "$count" -ne 10 ]; then
-            echo "Expected 10 packages, got $count" >&2
+          if [ "$count" -ne 11 ]; then
+            echo "Expected 11 packages, got $count" >&2
             exit 1
           fi
 

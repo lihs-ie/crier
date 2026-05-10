@@ -1,41 +1,45 @@
 cabal-version: 3.4
-name: crier-subscriber-base
-version: 0.1.0.0
-synopsis: Subscriber 共通インターフェース (ADR-011 §11-2)
-license: BSD-3-Clause
-author: lihs
-maintainer: lihs.dev@gmail.com
-build-type: Simple
+name:          crier-subscriber-base
+version:       0.1.0.0
+synopsis:      Subscriber 共通インターフェース (ADR-011 §11-2)
+license:       BSD-3-Clause
+author:        lihs
+maintainer:    lihs.dev@gmail.com
+build-type:    Simple
 
 common warnings
-    default-language: GHC2024
-    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    default-language:   GHC2024
+    default-extensions:
+        LambdaCase
+        OverloadedStrings
+        StrictData
+
     ghc-options:
-        -Wall
-        -Wcompat
-        -Widentities
-        -Wincomplete-record-updates
-        -Wincomplete-uni-patterns
-        -Wpartial-fields
-        -Wredundant-constraints
+        -Wall -Wcompat -Widentities -Wincomplete-record-updates
+        -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
         -Wunused-packages
 
 library
-    import: warnings
-    hs-source-dirs: src
+    import:          warnings
+    hs-source-dirs:  src
+
+    -- cabal-fmt: expand src
     exposed-modules: Crier.Cross.SubscriberBase.Placeholder
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
+        , base          ^>=4.20
+        , crier-kernel
 
 test-suite spec
-    import: warnings
-    type: exitcode-stdio-1.0
-    hs-source-dirs: test
-    main-is: Spec.hs
-    other-modules: Crier.Cross.SubscriberBase.PlaceholderSpec
+    import:             warnings
+    type:               exitcode-stdio-1.0
+    hs-source-dirs:     test
+    main-is:            Spec.hs
+
+    -- cabal-fmt: expand test -Spec
+    other-modules:      Crier.Cross.SubscriberBase.PlaceholderSpec
     build-depends:
-        base ^>= 4.20
-      , hspec ^>= 2.11
-      , crier-subscriber-base
-    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11
+        , base                   ^>=4.20
+        , crier-subscriber-base
+        , hspec                  ^>=2.11
+
+    build-tool-depends: hspec-discover:hspec-discover ^>=2.11

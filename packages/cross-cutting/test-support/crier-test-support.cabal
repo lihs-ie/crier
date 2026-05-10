@@ -1,0 +1,57 @@
+cabal-version: 3.4
+name:          crier-test-support
+version:       0.1.0.0
+synopsis:
+    全 Bounded Context の test-suite 共通テストヘルパ (forger 再 export 含む)
+
+description:
+    全 BC の test-suite で共通利用する test data 生成・fixture ヘルパ。
+    外部 library forger (Hackage 未公開、 source-repository-package で commit pin)
+    を再 export して、 BC 側 test-suite は本 package 1 つを build-depends に追加するだけで
+    forger を利用可能にする。
+
+license:       BSD-3-Clause
+author:        lihs
+maintainer:    lihs.dev@gmail.com
+build-type:    Simple
+
+common warnings
+    default-language:   GHC2024
+    default-extensions:
+        LambdaCase
+        OverloadedStrings
+        StrictData
+
+    ghc-options:
+        -Wall -Wcompat -Widentities -Wincomplete-record-updates
+        -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
+        -Wunused-packages
+
+library
+    import:          warnings
+    hs-source-dirs:  src
+
+    -- cabal-fmt: expand src
+    exposed-modules: Crier.TestSupport
+
+    -- 将来 crier 固有 fixture (例: 'MessageDispatchIdentifier' の Mold) を
+    -- 追加した時点で 'crier-kernel' を build-depends に再追加する。
+    build-depends:
+        , base    ^>=4.20
+        , forger  ^>=0.1
+
+test-suite spec
+    import:             warnings
+    type:               exitcode-stdio-1.0
+    hs-source-dirs:     test
+    main-is:            Spec.hs
+
+    -- cabal-fmt: expand test -Spec
+    other-modules:      Crier.TestSupportSpec
+    build-depends:
+        , base                ^>=4.20
+        , crier-test-support
+        , forger              ^>=0.1
+        , hspec               ^>=2.11
+
+    build-tool-depends: hspec-discover:hspec-discover ^>=2.11

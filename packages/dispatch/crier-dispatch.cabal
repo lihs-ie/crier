@@ -1,126 +1,141 @@
 cabal-version: 3.4
-name: crier-dispatch
-version: 0.1.0.0
-synopsis: Dispatch BC (FDM core: Domain / UseCase / Subscriber / Events / ACL / Infrastructure / Capabilities + deployable executables)
-license: BSD-3-Clause
-author: lihs
-maintainer: lihs.dev@gmail.com
-build-type: Simple
+name:          crier-dispatch
+version:       0.1.0.0
+synopsis:
+    Dispatch BC (FDM core: Domain / UseCase / Subscriber / Events / ACL / Infrastructure / Capabilities + deployable executables)
+
+license:       BSD-3-Clause
+author:        lihs
+maintainer:    lihs.dev@gmail.com
+build-type:    Simple
 
 common warnings
-    default-language: GHC2024
-    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    default-language:   GHC2024
+    default-extensions:
+        LambdaCase
+        OverloadedStrings
+        StrictData
+
     ghc-options:
-        -Wall
-        -Wcompat
-        -Widentities
-        -Wincomplete-record-updates
-        -Wincomplete-uni-patterns
-        -Wpartial-fields
-        -Wredundant-constraints
+        -Wall -Wcompat -Widentities -Wincomplete-record-updates
+        -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
         -Wunused-packages
 
 library
-    import: warnings
-    hs-source-dirs: src
+    import:          warnings
+    hs-source-dirs:  src
+
+    -- cabal-fmt: expand src
     exposed-modules:
+        Crier.Dispatch.ACL.Placeholder
+        Crier.Dispatch.Capabilities.Placeholder
         Crier.Dispatch.Domain.Placeholder
-      , Crier.Dispatch.UseCase.Placeholder
-      , Crier.Dispatch.Subscriber.Placeholder
-      , Crier.Dispatch.Events.Placeholder
-      , Crier.Dispatch.ACL.Placeholder
-      , Crier.Dispatch.Infrastructure.Placeholder
-      , Crier.Dispatch.Capabilities.Placeholder
+        Crier.Dispatch.Events.Placeholder
+        Crier.Dispatch.Infrastructure.Placeholder
+        Crier.Dispatch.Subscriber.Placeholder
+        Crier.Dispatch.UseCase.Placeholder
+
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
+        , base          ^>=4.20
+        , crier-kernel
 
 executable crier-dispatch-uc-message-dispatch
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/message-dispatch
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-dispatch
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base            ^>=4.20
+        , crier-dispatch
+        , crier-kernel
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-dispatch-uc-get-dispatch
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/get-dispatch
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-dispatch
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base            ^>=4.20
+        , crier-dispatch
+        , crier-kernel
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-dispatch-uc-search-dispatches
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/search-dispatches
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-dispatch
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base            ^>=4.20
+        , crier-dispatch
+        , crier-kernel
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-dispatch-uc-cancel-dispatch
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/cancel-dispatch
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-dispatch
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base            ^>=4.20
+        , crier-dispatch
+        , crier-kernel
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-dispatch-uc-validate-dispatch
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/validate-dispatch
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-dispatch
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base            ^>=4.20
+        , crier-dispatch
+        , crier-kernel
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-dispatch-uc-expand-dispatch
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/expand-dispatch
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-dispatch
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base            ^>=4.20
+        , crier-dispatch
+        , crier-kernel
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-dispatch-sub-dispatch-counter-update
-    import: warnings
+    import:         warnings
     hs-source-dirs: subscribers/dispatch-counter-update
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-subscriber-base
-      , crier-dispatch
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base                   ^>=4.20
+        , crier-dispatch
+        , crier-kernel
+        , crier-subscriber-base
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 test-suite spec
-    import: warnings
-    type: exitcode-stdio-1.0
-    hs-source-dirs: test
-    main-is: Spec.hs
+    import:             warnings
+    type:               exitcode-stdio-1.0
+    hs-source-dirs:     test
+    main-is:            Spec.hs
+
+    -- cabal-fmt: expand test -Spec
     other-modules:
+        Crier.Dispatch.ACL.PlaceholderSpec
+        Crier.Dispatch.Capabilities.PlaceholderSpec
         Crier.Dispatch.Domain.PlaceholderSpec
-      , Crier.Dispatch.UseCase.PlaceholderSpec
-      , Crier.Dispatch.Subscriber.PlaceholderSpec
-      , Crier.Dispatch.Events.PlaceholderSpec
-      , Crier.Dispatch.ACL.PlaceholderSpec
-      , Crier.Dispatch.Infrastructure.PlaceholderSpec
-      , Crier.Dispatch.Capabilities.PlaceholderSpec
+        Crier.Dispatch.Events.PlaceholderSpec
+        Crier.Dispatch.Infrastructure.PlaceholderSpec
+        Crier.Dispatch.Subscriber.PlaceholderSpec
+        Crier.Dispatch.UseCase.PlaceholderSpec
+
     build-depends:
-        base ^>= 4.20
-      , hspec ^>= 2.11
-      , crier-dispatch
-    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11
+        , base            ^>=4.20
+        , crier-dispatch
+        , hspec           ^>=2.11
+
+    build-tool-depends: hspec-discover:hspec-discover ^>=2.11

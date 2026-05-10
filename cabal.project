@@ -9,6 +9,7 @@ optimization: 1
 packages:
   packages/cross-cutting/kernel
   packages/cross-cutting/subscriber-base
+  packages/cross-cutting/test-support
   packages/cross-cutting/outbox-publisher
   packages/cross-cutting/audit-log-record-subscriber
   packages/dispatch
@@ -17,3 +18,10 @@ packages:
   packages/template-management
   packages/suppression-and-opt-out
   packages/webhook-ingestion
+
+-- crier-test-support から参照する forger は Hackage 未公開のため
+-- GitHub commit に pin する (再現性確保)。
+source-repository-package
+  type: git
+  location: https://github.com/lihs-ie/forger-hs.git
+  tag: a6c3eac9c56871b95b278749c3573b89376a4f0e

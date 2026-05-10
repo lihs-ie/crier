@@ -1,85 +1,96 @@
 cabal-version: 3.4
-name: crier-template-management
-version: 0.1.0.0
-synopsis: TemplateManagement BC (FDM core: Domain / UseCase / Subscriber / Events / ACL / Infrastructure / Capabilities + deployable executables)
-license: BSD-3-Clause
-author: lihs
-maintainer: lihs.dev@gmail.com
-build-type: Simple
+name:          crier-template-management
+version:       0.1.0.0
+synopsis:
+    TemplateManagement BC (FDM core: Domain / UseCase / Subscriber / Events / ACL / Infrastructure / Capabilities + deployable executables)
+
+license:       BSD-3-Clause
+author:        lihs
+maintainer:    lihs.dev@gmail.com
+build-type:    Simple
 
 common warnings
-    default-language: GHC2024
-    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    default-language:   GHC2024
+    default-extensions:
+        LambdaCase
+        OverloadedStrings
+        StrictData
+
     ghc-options:
-        -Wall
-        -Wcompat
-        -Widentities
-        -Wincomplete-record-updates
-        -Wincomplete-uni-patterns
-        -Wpartial-fields
-        -Wredundant-constraints
+        -Wall -Wcompat -Widentities -Wincomplete-record-updates
+        -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
         -Wunused-packages
 
 library
-    import: warnings
-    hs-source-dirs: src
+    import:          warnings
+    hs-source-dirs:  src
+
+    -- cabal-fmt: expand src
     exposed-modules:
+        Crier.TemplateManagement.ACL.Placeholder
+        Crier.TemplateManagement.Capabilities.Placeholder
         Crier.TemplateManagement.Domain.Placeholder
-      , Crier.TemplateManagement.UseCase.Placeholder
-      , Crier.TemplateManagement.Subscriber.Placeholder
-      , Crier.TemplateManagement.Events.Placeholder
-      , Crier.TemplateManagement.ACL.Placeholder
-      , Crier.TemplateManagement.Infrastructure.Placeholder
-      , Crier.TemplateManagement.Capabilities.Placeholder
+        Crier.TemplateManagement.Events.Placeholder
+        Crier.TemplateManagement.Infrastructure.Placeholder
+        Crier.TemplateManagement.Subscriber.Placeholder
+        Crier.TemplateManagement.UseCase.Placeholder
+
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
+        , base          ^>=4.20
+        , crier-kernel
 
 executable crier-template-management-uc-create-template
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/create-template
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-template-management
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base                       ^>=4.20
+        , crier-kernel
+        , crier-template-management
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-template-management-uc-activate-template
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/activate-template
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-template-management
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base                       ^>=4.20
+        , crier-kernel
+        , crier-template-management
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 executable crier-template-management-uc-get-template
-    import: warnings
+    import:         warnings
     hs-source-dirs: handlers/get-template
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-template-management
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base                       ^>=4.20
+        , crier-kernel
+        , crier-template-management
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 test-suite spec
-    import: warnings
-    type: exitcode-stdio-1.0
-    hs-source-dirs: test
-    main-is: Spec.hs
+    import:             warnings
+    type:               exitcode-stdio-1.0
+    hs-source-dirs:     test
+    main-is:            Spec.hs
+
+    -- cabal-fmt: expand test -Spec
     other-modules:
+        Crier.TemplateManagement.ACL.PlaceholderSpec
+        Crier.TemplateManagement.Capabilities.PlaceholderSpec
         Crier.TemplateManagement.Domain.PlaceholderSpec
-      , Crier.TemplateManagement.UseCase.PlaceholderSpec
-      , Crier.TemplateManagement.Subscriber.PlaceholderSpec
-      , Crier.TemplateManagement.Events.PlaceholderSpec
-      , Crier.TemplateManagement.ACL.PlaceholderSpec
-      , Crier.TemplateManagement.Infrastructure.PlaceholderSpec
-      , Crier.TemplateManagement.Capabilities.PlaceholderSpec
+        Crier.TemplateManagement.Events.PlaceholderSpec
+        Crier.TemplateManagement.Infrastructure.PlaceholderSpec
+        Crier.TemplateManagement.Subscriber.PlaceholderSpec
+        Crier.TemplateManagement.UseCase.PlaceholderSpec
+
     build-depends:
-        base ^>= 4.20
-      , hspec ^>= 2.11
-      , crier-template-management
-    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11
+        , base                       ^>=4.20
+        , crier-template-management
+        , hspec                      ^>=2.11
+
+    build-tool-depends: hspec-discover:hspec-discover ^>=2.11

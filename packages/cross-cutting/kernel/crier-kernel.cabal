@@ -1,40 +1,73 @@
 cabal-version: 3.4
-name: crier-kernel
-version: 0.1.0.0
-synopsis: Shared Kernel (ADR-010 §10-3)
-license: BSD-3-Clause
-author: lihs
-maintainer: lihs.dev@gmail.com
-build-type: Simple
+name:          crier-kernel
+version:       0.1.0.0
+synopsis:      Shared Kernel (ADR-010 §10-3)
+license:       BSD-3-Clause
+author:        lihs
+maintainer:    lihs.dev@gmail.com
+build-type:    Simple
 
 common warnings
-    default-language: GHC2024
-    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    default-language:   GHC2024
+    default-extensions:
+        LambdaCase
+        OverloadedStrings
+        StrictData
+
     ghc-options:
-        -Wall
-        -Wcompat
-        -Widentities
-        -Wincomplete-record-updates
-        -Wincomplete-uni-patterns
-        -Wpartial-fields
-        -Wredundant-constraints
+        -Wall -Wcompat -Widentities -Wincomplete-record-updates
+        -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
         -Wunused-packages
 
 library
-    import: warnings
-    hs-source-dirs: src
-    exposed-modules: Crier.Kernel.Placeholder
+    import:          warnings
+    hs-source-dirs:  src
+    exposed-modules:
+        Crier.Kernel.Channel
+        Crier.Kernel.Identifier
+        Crier.Kernel.Instant
+        Crier.Kernel.Locale
+        Crier.Kernel.Observability.KatipOtlpScribe
+        Crier.Kernel.Timeline
+        Crier.Kernel.Validation
+
+    -- §1 実装フェーズで以下の依存を順次使用 (cross-cutting-implementation-spec.md §1-3)
+    -- text / bytestring / time は GHC bundled、 aeson / ulid / katip は Stackage LTS 24.38、
+    -- hs-opentelemetry-* は LTS 外 Hackage 最新版。 transitive は cabal.project.freeze に pin。
     build-depends:
-        base ^>= 4.20
+        , aeson                           ^>=2.2
+        , base                            ^>=4.20
+        , bytestring                      ^>=0.12
+        , hashable                        ^>=1.5
+        , hs-opentelemetry-api            ^>=0.3
+        , hs-opentelemetry-exporter-otlp  ^>=0.1
+        , hs-opentelemetry-sdk            ^>=0.1
+        , katip                           ^>=0.8
+        , text                            ^>=2.1
+        , time                            ^>=1.12
+        , ulid                            ^>=0.3
+        , unordered-containers            ^>=0.2
 
 test-suite spec
-    import: warnings
-    type: exitcode-stdio-1.0
-    hs-source-dirs: test
-    main-is: Spec.hs
-    other-modules: Crier.Kernel.PlaceholderSpec
+    import:             warnings
+    type:               exitcode-stdio-1.0
+    hs-source-dirs:     test
+    main-is:            Spec.hs
+    other-modules:
+        Crier.Kernel.ChannelSpec
+        Crier.Kernel.IdentifierSpec
+        Crier.Kernel.Observability.KatipOtlpScribeSpec
+        Crier.Kernel.TimelineSpec
+
     build-depends:
-        base ^>= 4.20
-      , hspec ^>= 2.11
-      , crier-kernel
-    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11
+        , base                  ^>=4.20
+        , crier-kernel
+        , hspec                 ^>=2.11
+        , katip                 ^>=0.8
+        , QuickCheck            ^>=2.15
+        , text                  ^>=2.1
+        , time                  ^>=1.12
+        , ulid                  ^>=0.3
+        , unordered-containers  ^>=0.2
+
+    build-tool-depends: hspec-discover:hspec-discover ^>=2.11

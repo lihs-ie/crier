@@ -10,8 +10,11 @@
 # 単一 hook 実行:
 #   pre-commit run fourmolu --all-files
 #   pre-commit run hlint --all-files
+#   pre-commit run cabal-fmt --all-files
 #
 # fourmolu / hlint のバージョンは .tool-versions で管理 (mise / asdf)
+# cabal-fmt は base ^>=4.20 (GHC 9.10) と互換が無いため source build のみ:
+#   cd /tmp && cabal install cabal-fmt --allow-newer=cabal-fmt:base --install-method=copy
 
 repos:
   - repo: local
@@ -28,4 +31,11 @@ repos:
         entry: hlint
         language: system
         types: [haskell]
+        pass_filenames: true
+
+      - id: cabal-fmt
+        name: cabal-fmt (cabal file formatter / module list expander)
+        entry: cabal-fmt --indent 4 --inplace
+        language: system
+        files: \.cabal$
         pass_filenames: true

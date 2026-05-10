@@ -1,48 +1,53 @@
 cabal-version: 3.4
-name: crier-audit-log-record-subscriber
-version: 0.1.0.0
-synopsis: Pub/Sub subscriber recording all DomainEvents to audit log (subscribers/audit-log-record.md)
-license: BSD-3-Clause
-author: lihs
-maintainer: lihs.dev@gmail.com
-build-type: Simple
+name:          crier-audit-log-record-subscriber
+version:       0.1.0.0
+synopsis:
+    Pub/Sub subscriber recording all DomainEvents to audit log (subscribers/audit-log-record.md)
+
+license:       BSD-3-Clause
+author:        lihs
+maintainer:    lihs.dev@gmail.com
+build-type:    Simple
 
 common warnings
-    default-language: GHC2024
-    default-extensions: StrictData, OverloadedStrings, LambdaCase
+    default-language:   GHC2024
+    default-extensions:
+        LambdaCase
+        OverloadedStrings
+        StrictData
+
     ghc-options:
-        -Wall
-        -Wcompat
-        -Widentities
-        -Wincomplete-record-updates
-        -Wincomplete-uni-patterns
-        -Wpartial-fields
-        -Wredundant-constraints
+        -Wall -Wcompat -Widentities -Wincomplete-record-updates
+        -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
         -Wunused-packages
 
 executable crier-audit-log-record-subscriber
-    import: warnings
+    import:         warnings
     hs-source-dirs: app
-    main-is: Main.hs
+    main-is:        Main.hs
     build-depends:
-        base ^>= 4.20
-      , crier-kernel
-      , crier-subscriber-base
-      , crier-dispatch
-      , crier-delivery
-      , crier-caller-management
-      , crier-template-management
-      , crier-suppression-and-opt-out
-      , crier-webhook-ingestion
-    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+        , base                           ^>=4.20
+        , crier-caller-management
+        , crier-delivery
+        , crier-dispatch
+        , crier-kernel
+        , crier-subscriber-base
+        , crier-suppression-and-opt-out
+        , crier-template-management
+        , crier-webhook-ingestion
+
+    ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 test-suite spec
-    import: warnings
-    type: exitcode-stdio-1.0
-    hs-source-dirs: test
-    main-is: Spec.hs
-    other-modules: MainSpec
+    import:             warnings
+    type:               exitcode-stdio-1.0
+    hs-source-dirs:     test
+    main-is:            Spec.hs
+
+    -- cabal-fmt: expand test -Spec
+    other-modules:      MainSpec
     build-depends:
-        base ^>= 4.20
-      , hspec ^>= 2.11
-    build-tool-depends: hspec-discover:hspec-discover ^>= 2.11
+        , base   ^>=4.20
+        , hspec  ^>=2.11
+
+    build-tool-depends: hspec-discover:hspec-discover ^>=2.11
